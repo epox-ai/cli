@@ -1,0 +1,49 @@
+name: Publish @epox-ai/cli to npm
+
+# Manual only: a person starts every release, and the `npm-publish` environment (required reviewer,
+# master only) holds NPM_TOKEN, an npm granular token of the company account limited to @epox-ai.
+# This repo is generated from the Epox monorepo (packages/cli); this file is its packages/cli/public/publish.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to npm (false = typecheck, build and dry-run only)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # npm provenance: the package page links to this repo and this run
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Build the publishable package
+        run: npm run build
+      - name: Refuse a version that is already on npm
+        working-directory: dist
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if npm view "${name}@${version}" version >/dev/null 2>&1; then
+            echo "${name}@${version} is already published; bump the version"; exit 1
+          fi
+      - name: Dry run
+        working-directory: dist
+        run: npm publish --dry-run --access public
+      - name: Publish
+        if: inputs.publish == true
+        working-directory: dist
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
