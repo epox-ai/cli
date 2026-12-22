@@ -1,6 +1,6 @@
 {
   "name": "@epox-ai/cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run Epox on a local folder of product photos through the workspace MCP endpoint, signed in with an Epox API key.",
   "type": "module",
   "bin": {

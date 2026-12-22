@@ -3,8 +3,9 @@ import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { downloadFolder, generateFolder, importFolder, type Deps, type Io } from './commands.ts';
-import { apiKeySchema, configPath, readConfig, resolveCredentials, writeConfig } from './config.ts';
+import { apiKeySchema, baseUrlSchema, configPath, readConfig, resolveCredentials, writeConfig } from './config.ts';
 import { createClient, type EpoxClient } from './mcp-client.ts';
+import { printable } from './terminal.ts';
 import packageJson from '../package.json' with { type: 'json' };
 
 export const USAGE = `epox — run Epox on a folder of product photos
@@ -58,12 +59,12 @@ const lookFlagsSchema = z.object({
 
 function terminalIo(): Io {
   return {
-    log: (line) => console.log(line),
+    log: (line) => console.log(printable(line)),
     async confirm(question) {
       if (!process.stdin.isTTY) return false;
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       try {
-        return /^y(es)?$/i.test((await rl.question(`${question} [y/N] `)).trim());
+        return /^y(es)?$/i.test((await rl.question(`${printable(question)} [y/N] `)).trim());
       } finally {
         rl.close();
       }
@@ -170,8 +171,7 @@ export async function main(argv: string[], context: RunContext): Promise<number>
     const key = values.key ?? context.env.EPOX_API_KEY;
     if (!key) throw new UsageError('epox login needs --key epox_wsk_… (create one in Epox under Settings → API Keys).');
     const apiKey = apiKeySchema.parse(key);
-    const baseUrl =
-      values.url === undefined ? undefined : z.url({ error: '--url is a full address, such as https://app.epox.ai.' }).parse(values.url);
+    const baseUrl = values.url === undefined ? undefined : baseUrlSchema.parse(values.url);
     const saved = await readConfig(path);
     await writeConfig(path, { ...saved, apiKey, ...(baseUrl ? { baseUrl } : {}) });
     io.log(`Saved to ${path} (readable only by you).`);

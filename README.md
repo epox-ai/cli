@@ -8,7 +8,12 @@ npx @epox-ai/cli login --key epox_wsk_...          # a workspace API key: Settin
 npx @epox-ai/cli run ./photos --prompt "on a marble counter, soft morning light"
 ```
 
-Node.js 22 or newer. The CLI talks only to the Epox MCP endpoint (`https://app.epox.ai/api/mcp`) with your key.
+Node.js 22 or newer. The CLI talks only to the Epox MCP endpoint (`https://app.epox.ai/api/mcp`) with your key,
+and only over HTTPS.
+
+Keep the key out of your shell history: `--key` is fine once, but a script or CI job should set `EPOX_API_KEY`
+from its secret store instead (`epox login` with no `--key` saves `EPOX_API_KEY`). The key is a workspace
+credential: never paste it into an AI chat or commit it. Create a read-only key unless the CLI should spend credits.
 
 ## Commands
 

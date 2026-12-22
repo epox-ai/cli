@@ -1,7 +1,11 @@
 name: Publish @epox-ai/cli to npm
 
 # Manual only: a person starts every release, and the `npm-publish` environment (required reviewer,
-# master only) holds NPM_TOKEN, an npm granular token of the company account limited to @epox-ai.
+# main only) gates it. npm trusted publishing (OIDC) is preferred: once @epox-ai/cli trusts this repo,
+# workflow and environment on npmjs.com, npm needs no token and NPM_TOKEN can be deleted. Until then
+# NPM_TOKEN, a granular token of the company account limited to @epox-ai, is the fallback.
+# Supply-chain rules: install only from package-lock.json, run no dependency install scripts, keep
+# no git credential on disk, and expose the token to the publish step alone.
 # This repo is generated from the Epox monorepo (packages/cli); this file is its packages/cli/public/publish.yml.
 on:
   workflow_dispatch:
@@ -22,11 +26,20 @@ jobs:
     environment: npm-publish
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Node 24 bundles npm 11, which trusted publishing needs (npm >= 11.5.1).
+          node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: npm install --no-audit --no-fund
+      - name: Warn when npm is too old for trusted publishing
+        run: |
+          npm_version=$(npm --version)
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$npm_version" \
+            || echo "::warning::npm $npm_version is older than 11.5.1: trusted publishing is unavailable, only NPM_TOKEN works"
+      - name: Install exactly the locked dependencies, without install scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - name: Build the publishable package
         run: npm run build
